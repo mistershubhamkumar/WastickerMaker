@@ -33,14 +33,14 @@ data class AppStrings(
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {
     AppLanguage.ENGLISH -> AppStrings(
-        appTitle = "Sticker Studio AI",
-        navHome = "Studio",
-        navStickers = "Stickers",
-        navAi = "AI Magic",
-        navPacks = "Packs",
+        appTitle = "WastickMaker",
+        navHome = "Home",
+        navStickers = "Create",
+        navAi = "AI Studio",
+        navPacks = "My Packs",
         navSettings = "Settings",
-        createSticker = "Create Sticker",
-        aiGenerator = "AI Generator",
+        createSticker = "Create New Sticker",
+        aiGenerator = "AI Sticker Generator",
         myStickers = "My Stickers",
         myPacks = "My Sticker Packs",
         recentlyCreated = "Recently Created",
@@ -57,10 +57,10 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         backupRestore = "Backup & Restore",
         checkUpdate = "Check for Updates",
         privacyPolicy = "Privacy Policy",
-        aboutApp = "About App"
+        aboutApp = "About WastickMaker"
     )
     AppLanguage.HINDI -> AppStrings(
-        appTitle = "स्टिकर स्टूडियो AI",
+        appTitle = "WastickMaker",
         navHome = "स्टूडियो",
         navStickers = "स्टिकर्स",
         navAi = "AI मैजिक",
@@ -87,7 +87,7 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         aboutApp = "ऐप के बारे में"
     )
     AppLanguage.SPANISH -> AppStrings(
-        appTitle = "Sticker Studio AI",
+        appTitle = "WastickMaker",
         navHome = "Inicio",
         navStickers = "Stickers",
         navAi = "Magia AI",
@@ -114,7 +114,7 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         aboutApp = "Acerca de la app"
     )
     AppLanguage.PORTUGUESE -> AppStrings(
-        appTitle = "Sticker Studio AI",
+        appTitle = "WastickMaker",
         navHome = "Estúdio",
         navStickers = "Figurinhas",
         navAi = "Magia IA",
@@ -141,7 +141,7 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         aboutApp = "Sobre o app"
     )
     AppLanguage.FRENCH -> AppStrings(
-        appTitle = "Sticker Studio AI",
+        appTitle = "WastickMaker",
         navHome = "Studio",
         navStickers = "Stickers",
         navAi = "IA Magie",
@@ -168,7 +168,7 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
         aboutApp = "À propos"
     )
     AppLanguage.ARABIC -> AppStrings(
-        appTitle = "Sticker Studio AI",
+        appTitle = "WastickMaker",
         navHome = "الاستوديو",
         navStickers = "الملصقات",
         navAi = "الذكاء",

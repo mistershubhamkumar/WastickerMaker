@@ -36,6 +36,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FaceRetouchingNatural
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -61,15 +63,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
-import com.example.R
 import com.example.data.model.AiStickerStyle
 import com.example.data.model.StickerCategory
 import com.example.editor.StickerBitmapEngine
@@ -78,6 +76,8 @@ import com.example.ui.components.CheckerboardBox
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GradientActionButton
 import com.example.ui.components.StatusBadge
+import com.example.ui.theme.StudioAmber
+import com.example.ui.theme.StudioBlue
 import com.example.ui.theme.StudioCyan
 import com.example.ui.theme.StudioEmerald
 import com.example.ui.theme.StudioMagenta
@@ -94,6 +94,7 @@ fun AiGeneratorScreen(
     aiViewModel: AiGeneratorViewModel,
     studioViewModel: StudioViewModel,
     onOpenInEditor: (android.graphics.Bitmap) -> Unit,
+    onOpenApiSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val genState by aiViewModel.genState.collectAsStateWithLifecycle()
@@ -102,11 +103,15 @@ fun AiGeneratorScreen(
     val prompt by aiViewModel.prompt.collectAsStateWithLifecycle()
     val preserveIdentity by aiViewModel.preserveIdentity.collectAsStateWithLifecycle()
     val packs by studioViewModel.packs.collectAsStateWithLifecycle()
+    val apiKey by studioViewModel.geminiApiKey.collectAsStateWithLifecycle()
+    val modelId by studioViewModel.geminiModelId.collectAsStateWithLifecycle()
 
     val scope = rememberCoroutineScope()
     var showSaveDialog by remember { mutableStateOf(false) }
     var saveName by remember { mutableStateOf("") }
     var saveCategory by remember { mutableStateOf(StickerCategory.FUNNY) }
+    var saveModeNewPack by remember { mutableStateOf(false) }
+    var newPackName by remember { mutableStateOf("") }
     var savePackId by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -116,16 +121,12 @@ fun AiGeneratorScreen(
         if (uri != null) aiViewModel.loadReferencePhoto(uri)
     }
 
-    val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_ai_magic_banner)
-    } else null
-
     val promptIdeas = listOf(
         "Drinking coffee half asleep",
         "Celebration confetti dance",
         "Mind blown shocked reaction",
         "Sending flying heart kiss",
-        "Thumbs up boss attitude",
+        "Boss attitude cool sunglasses",
         "Cute laughing tears of joy"
     )
 
@@ -134,49 +135,81 @@ fun AiGeneratorScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Banner Header
+        // Direct Gemini AI Studio Header
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 7.2f)
                     .clip(RoundedCornerShape(26.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(26.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF28195A), Color(0xFF561B52), Color(0xFF153268))))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(26.dp))
+                    .padding(18.dp)
             ) {
-                AsyncImage(
-                    model = R.drawable.img_ai_magic_banner,
-                    contentDescription = "AI Sticker Generator banner",
-                    placeholder = previewPainter,
-                    error = previewPainter,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Black.copy(alpha = 0.10f), Color(0xCC0D0920))
-                            )
-                        )
-                )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(18.dp)
-                ) {
-                    StatusBadge(text = "GEMINI IMAGE AI", color = StudioCyan)
-                    Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StatusBadge(text = "DIRECT GEMINI API", color = StudioCyan)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (apiKey.isNotBlank()) StudioEmerald.copy(alpha = 0.2f) else StudioAmber.copy(alpha = 0.22f),
+                            modifier = Modifier.clickable(onClick = onOpenApiSettings)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Key,
+                                    null,
+                                    tint = if (apiKey.isNotBlank()) StudioEmerald else StudioAmber,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    if (apiKey.isNotBlank()) "Key Set" else "Configure Key",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (apiKey.isNotBlank()) StudioEmerald else StudioAmber
+                                )
+                            }
+                        }
+                    }
                     Text(
-                        text = "AI Sticker Generator",
+                        "AI Sticker Studio",
                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                         color = Color.White
                     )
                     Text(
-                        text = "Turn ideas or selfies into expressive die-cut stickers",
+                        "Model: $modelId • Direct Google GenAI REST (no Firebase)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.85f)
+                        color = Color.White.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+        }
+
+        // Missing API Key Prompt Card
+        if (apiKey.isBlank()) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Rounded.Key, null, tint = StudioAmber, modifier = Modifier.size(28.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Gemini API Key Needed", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Add your own Google Gemini API key in Settings to generate stickers directly. Offline Image to Sticker Packs needs no key!",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(onClick = onOpenApiSettings, shape = RoundedCornerShape(12.dp)) {
+                            Text("Setup")
+                        }
+                    }
                 }
             }
         }
@@ -207,39 +240,17 @@ fun AiGeneratorScreen(
                                                 .align(Alignment.TopEnd)
                                                 .background(Color.Black.copy(alpha = 0.55f), CircleShape)
                                         ) {
-                                            Icon(
-                                                Icons.Rounded.Close,
-                                                contentDescription = "Remove reference photo",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(16.dp)
-                                            )
+                                            Icon(Icons.Rounded.Close, contentDescription = "Remove photo", tint = Color.White, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            "Reference Photo Ready",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
+                                        Text("Reference Photo Attached", style = MaterialTheme.typography.titleSmall)
                                         Spacer(Modifier.height(4.dp))
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Rounded.FaceRetouchingNatural,
-                                                contentDescription = null,
-                                                tint = StudioCyan,
-                                                modifier = Modifier.size(16.dp)
-                                            )
+                                            Icon(Icons.Rounded.FaceRetouchingNatural, null, tint = StudioCyan, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text(
-                                                "Preserve Identity",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Switch(
-                                                checked = preserveIdentity,
-                                                onCheckedChange = { aiViewModel.setPreserveIdentity(it) }
-                                            )
+                                            Text("Preserve Identity", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                            Switch(checked = preserveIdentity, onCheckedChange = { aiViewModel.setPreserveIdentity(it) })
                                         }
                                     }
                                 }
@@ -257,36 +268,28 @@ fun AiGeneratorScreen(
                     }
 
                     is AiGenUiState.Error -> {
-                        GlassCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            borderWidth = 1.2.dp
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.ErrorOutline,
-                                    contentDescription = "Error",
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        "Generation Failed",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        state.message,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    TextButton(onClick = { aiViewModel.resetError() }) {
-                                        Text("Dismiss")
+                        GlassCard(modifier = Modifier.fillMaxWidth(), borderWidth = 1.2.dp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Icon(Icons.Rounded.ErrorOutline, contentDescription = "Error", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(24.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Generation Failed", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                                        Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (state.isMissingKey) {
+                                        Button(onClick = onOpenApiSettings, shape = RoundedCornerShape(12.dp)) {
+                                            Text("Configure API Key")
+                                        }
+                                    } else {
+                                        Button(onClick = { aiViewModel.generateSticker(apiKey, modelId) }, shape = RoundedCornerShape(12.dp)) {
+                                            Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Retry")
+                                        }
+                                    }
+                                    TextButton(onClick = { aiViewModel.resetError() }) { Text("Dismiss") }
                                 }
                             }
                         }
@@ -300,12 +303,8 @@ fun AiGeneratorScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        "${state.style.emoji} ${state.style.label} Sticker Ready",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    StatusBadge(text = "AI GENERATED", color = StudioEmerald)
+                                    Text("${state.style.emoji} ${state.style.label} Sticker Ready", style = MaterialTheme.typography.titleMedium)
+                                    StatusBadge(text = "GEMINI AI", color = StudioEmerald)
                                 }
                                 CheckerboardBox(
                                     modifier = Modifier
@@ -323,17 +322,13 @@ fun AiGeneratorScreen(
                                             .padding(10.dp)
                                     )
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     OutlinedButton(
                                         onClick = { onOpenInEditor(state.bitmap) },
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
-                                            .testTag("ai_edit_button")
                                     ) {
                                         Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
@@ -344,13 +339,14 @@ fun AiGeneratorScreen(
                                             saveName = state.prompt.take(22)
                                             saveCategory = state.style.defaultCategory
                                             savePackId = packs.firstOrNull()?.pack?.id
+                                            saveModeNewPack = false
+                                            newPackName = ""
                                             showSaveDialog = true
                                         },
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
-                                            .testTag("ai_save_button")
                                     ) {
                                         Icon(Icons.Rounded.Save, null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
@@ -364,7 +360,7 @@ fun AiGeneratorScreen(
             }
         }
 
-        // Reference Photo Button (when idle and no photo loaded yet, or to replace)
+        // Upload Reference Photo
         item {
             OutlinedButton(
                 onClick = {
@@ -377,7 +373,6 @@ fun AiGeneratorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
-                    .testTag("ai_upload_ref_button")
             ) {
                 Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -385,26 +380,20 @@ fun AiGeneratorScreen(
             }
         }
 
-        // Sticker Style Selector
+        // Styles (Cartoon, 3D, Anime, Chibi, Meme, Reaction, Romantic, Attitude, Funny)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Choose Sticker Style",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Text("Sticker Style", style = MaterialTheme.typography.titleMedium)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(AiStickerStyle.entries) { style ->
                         val selected = style == selectedStyle
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = if (selected) MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                             border = BorderStroke(
                                 width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) StudioCyan else Color.White.copy(alpha = 0.14f)
+                                color = if (selected) StudioMagenta else Color.White.copy(alpha = 0.14f)
                             ),
                             modifier = Modifier
                                 .clickable { aiViewModel.setStyle(style) }
@@ -416,12 +405,7 @@ fun AiGeneratorScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(style.emoji)
-                                Text(
-                                    style.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Text(style.label, style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -429,19 +413,15 @@ fun AiGeneratorScreen(
             }
         }
 
-        // Custom Prompt Input
+        // Prompt Input
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Describe Your Sticker",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Text("Describe Your Sticker", style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(
                         value = prompt,
                         onValueChange = { aiViewModel.setPrompt(it) },
-                        placeholder = { Text("e.g., Laughing cat wearing cool sunglasses holding pizza...") },
+                        placeholder = { Text("e.g., Laughing cartoon boss wearing cool sunglasses...") },
                         minLines = 3,
                         maxLines = 4,
                         shape = RoundedCornerShape(16.dp),
@@ -459,13 +439,11 @@ fun AiGeneratorScreen(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier
-                                    .clickable { aiViewModel.setPrompt(idea) }
+                                modifier = Modifier.clickable { aiViewModel.setPrompt(idea) }
                             ) {
                                 Text(
                                     idea,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                     maxLines = 1
                                 )
@@ -479,20 +457,14 @@ fun AiGeneratorScreen(
         // Generate CTA
         item {
             GradientActionButton(
-                text = if (genState is AiGenUiState.Loading) "Synthesizing..." else "Generate AI Sticker",
+                text = if (genState is AiGenUiState.Loading) "Generating..." else "Generate Sticker",
                 icon = Icons.Rounded.AutoAwesome,
                 enabled = genState !is AiGenUiState.Loading,
-                colors = listOf(StudioViolet, StudioMagenta, StudioCyan),
-                onClick = { aiViewModel.generateSticker() },
+                colors = listOf(StudioViolet, StudioMagenta, StudioBlue),
+                onClick = { aiViewModel.generateSticker(apiKey, modelId) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("ai_generate_button")
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Powered by Firebase AI Logic (Gemini Nano Banana 2.1). Reference photos are sent only to generate your requested sticker.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(24.dp))
         }
@@ -504,7 +476,7 @@ fun AiGeneratorScreen(
             onDismissRequest = { if (!isSaving) showSaveDialog = false },
             title = { Text("Save AI Sticker") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = saveName,
                         onValueChange = { saveName = it },
@@ -518,38 +490,47 @@ fun AiGeneratorScreen(
                             val active = cat == saveCategory
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (active) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.clickable { saveCategory = cat }
                             ) {
-                                Text(
-                                    "${cat.emoji} ${cat.label}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                )
+                                Text("${cat.emoji} ${cat.label}", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                             }
                         }
                     }
-                    if (packs.isNotEmpty()) {
-                        Text("Add to Pack (Optional)", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (!saveModeNewPack) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.clickable { saveModeNewPack = false }
+                        ) {
+                            Text("My Stickers / Existing", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (saveModeNewPack) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.clickable { saveModeNewPack = true }
+                        ) {
+                            Text("+ New Pack", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                        }
+                    }
+                    if (saveModeNewPack) {
+                        OutlinedTextField(
+                            value = newPackName,
+                            onValueChange = { newPackName = it },
+                            label = { Text("New Pack Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else if (packs.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(packs) { pw ->
                                 val active = savePackId == pw.pack.id
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (active) MaterialTheme.colorScheme.secondaryContainer
-                                    else MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.clickable {
-                                        savePackId = if (active) null else pw.pack.id
-                                    }
+                                    color = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier.clickable { savePackId = if (active) null else pw.pack.id }
                                 ) {
-                                    Text(
-                                        pw.pack.name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                    )
+                                    Text(pw.pack.name, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                                 }
                             }
                         }
@@ -562,9 +543,19 @@ fun AiGeneratorScreen(
                     onClick = {
                         isSaving = true
                         scope.launch {
+                            val targetPackId = if (saveModeNewPack && newPackName.isNotBlank()) {
+                                studioViewModel.repository.createPack(
+                                    name = newPackName.trim(),
+                                    publisher = "WastickMaker",
+                                    category = saveCategory.label
+                                ).id
+                            } else if (saveModeNewPack) {
+                                null
+                            } else {
+                                savePackId
+                            }
                             val cutout = withContext(Dispatchers.Default) {
-                                val bgRemoved = StickerBitmapEngine.removeBackground(successState.bitmap, 0.22f)
-                                bgRemoved
+                                StickerBitmapEngine.removeBackground(successState.bitmap, 0.22f)
                             }
                             val saved = studioViewModel.repository.saveSticker(
                                 bitmap = cutout,
@@ -573,24 +564,18 @@ fun AiGeneratorScreen(
                                 emoji = saveCategory.emoji,
                                 isAiGenerated = true,
                                 savePngCopy = true,
-                                targetPackId = savePackId
+                                targetPackId = targetPackId
                             )
                             studioViewModel.refreshStorageStats()
-                            studioViewModel.emitToast(
-                                "Saved \"${saved.name}\" (${StickerBitmapEngine.formatBytes(saved.fileSizeBytes)})"
-                            )
+                            studioViewModel.emitToast("Saved \"${saved.name}\" (${StickerBitmapEngine.formatBytes(saved.fileSizeBytes)})")
                             isSaving = false
                             showSaveDialog = false
                         }
                     }
-                ) {
-                    Text(if (isSaving) "Saving..." else "Save 512×512 WebP")
-                }
+                ) { Text(if (isSaving) "Saving..." else "Save 512×512 WebP") }
             },
             dismissButton = {
-                TextButton(enabled = !isSaving, onClick = { showSaveDialog = false }) {
-                    Text("Cancel")
-                }
+                TextButton(enabled = !isSaving, onClick = { showSaveDialog = false }) { Text("Cancel") }
             }
         )
     }

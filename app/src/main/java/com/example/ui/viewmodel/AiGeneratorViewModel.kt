@@ -6,17 +6,16 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.ai.GeminiApiException
 import com.example.data.ai.GeminiStickerRepository
 import com.example.data.model.AiStickerStyle
 import com.example.editor.StickerBitmapEngine
-import com.google.firebase.ai.type.QuotaExceededException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -27,7 +26,7 @@ sealed interface AiGenUiState {
     data object Idle : AiGenUiState
     data object Loading : AiGenUiState
     data class Success(val bitmap: Bitmap, val style: AiStickerStyle, val prompt: String) : AiGenUiState
-    data class Error(val message: String) : AiGenUiState
+    data class Error(val message: String, val isMissingKey: Boolean = false) : AiGenUiState
 }
 
 class AiGeneratorViewModel(application: Application) : AndroidViewModel(application) {
@@ -48,6 +47,12 @@ class AiGeneratorViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _preserveIdentity = MutableStateFlow(true)
     val preserveIdentity: StateFlow<Boolean> = _preserveIdentity.asStateFlow()
+
+    private val _connectionTestStatus = MutableStateFlow<Pair<Boolean, String>?>(null)
+    val connectionTestStatus: StateFlow<Pair<Boolean, String>?> = _connectionTestStatus.asStateFlow()
+
+    private val _isTestingConnection = MutableStateFlow(false)
+    val isTestingConnection: StateFlow<Boolean> = _isTestingConnection.asStateFlow()
 
     fun setStyle(style: AiStickerStyle) {
         _selectedStyle.value = style
@@ -78,11 +83,19 @@ class AiGeneratorViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun generateSticker() {
+    fun generateSticker(apiKey: String, modelId: String) {
         val currentPrompt = _prompt.value.trim()
         val refPhoto = _referencePhoto.value
         val style = _selectedStyle.value
         val keepIdentity = _preserveIdentity.value
+
+        if (apiKey.isBlank()) {
+            _genState.value = AiGenUiState.Error(
+                message = "No Gemini API key configured. Tap Configure API Key below to add your key securely in Settings.",
+                isMissingKey = true
+            )
+            return
+        }
 
         if (currentPrompt.isEmpty() && refPhoto == null) {
             _genState.value = AiGenUiState.Error(
@@ -94,46 +107,53 @@ class AiGeneratorViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             _genState.value = AiGenUiState.Loading
             try {
-                // Realistic 60-second timeout for Gemini image generation
-                val resultBitmap = withTimeout(60_000L) {
+                val resultBitmap = withTimeout(75_000L) {
                     aiRepository.generateSticker(
+                        apiKey = apiKey,
+                        modelId = modelId,
                         prompt = currentPrompt,
                         style = style,
                         referencePhoto = refPhoto,
                         preserveIdentity = keepIdentity
                     )
                 }
-                if (resultBitmap != null) {
-                    _genState.value = AiGenUiState.Success(
-                        bitmap = resultBitmap,
-                        style = style,
-                        prompt = currentPrompt.ifEmpty { style.label }
-                    )
-                } else {
-                    _genState.value = AiGenUiState.Error(
-                        "The model completed without returning an image. Try adjusting your prompt."
-                    )
-                }
+                _genState.value = AiGenUiState.Success(
+                    bitmap = resultBitmap,
+                    style = style,
+                    prompt = currentPrompt.ifEmpty { style.label }
+                )
+            } catch (e: GeminiApiException.MissingApiKeyException) {
+                _genState.value = AiGenUiState.Error(e.message ?: "Missing API key.", isMissingKey = true)
+            } catch (e: GeminiApiException) {
+                Log.e(TAG, "Direct Gemini API error", e)
+                _genState.value = AiGenUiState.Error(e.message ?: "Gemini API request failed.")
             } catch (e: TimeoutCancellationException) {
-                Log.e(TAG, "AI sticker generation timed out after 60s", e)
-                _genState.value = AiGenUiState.Error(
-                    "Generation timed out after 60 seconds. Please check your connection and try again."
-                )
-            } catch (e: QuotaExceededException) {
-                Log.e(TAG, "Quota exceeded for AI sticker generation", e)
-                _genState.value = AiGenUiState.Error(
-                    "Gemini image generation quota exceeded. Verify billing/quota on your Firebase project and try again later."
-                )
+                Log.e(TAG, "AI sticker generation timed out", e)
+                _genState.value = AiGenUiState.Error("Generation timed out. Please check your connection and retry.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "AI sticker generation failed", e)
-                // Strict mock ban: surface the real backend error clearly
-                _genState.value = AiGenUiState.Error(
-                    e.localizedMessage ?: "AI sticker generation failed. Please try again."
-                )
+                Log.e(TAG, "Unexpected AI error", e)
+                _genState.value = AiGenUiState.Error(e.localizedMessage ?: "AI sticker generation failed.")
             }
         }
+    }
+
+    fun testConnection(apiKey: String) {
+        viewModelScope.launch {
+            _isTestingConnection.value = true
+            _connectionTestStatus.value = null
+            val res = aiRepository.testConnection(apiKey)
+            _isTestingConnection.value = false
+            _connectionTestStatus.value = res.fold(
+                onSuccess = { true to it },
+                onFailure = { false to (it.localizedMessage ?: "Connection failed") }
+            )
+        }
+    }
+
+    fun clearConnectionStatus() {
+        _connectionTestStatus.value = null
     }
 
     fun resetError() {

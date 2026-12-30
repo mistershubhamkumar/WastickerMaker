@@ -52,7 +52,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppLanguage.ENGLISH)
 
     val defaultPublisher: StateFlow<String> = prefs.defaultPublisher
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Sticker Studio AI")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "WastickMaker")
+
+    val geminiApiKey: StateFlow<String> = prefs.geminiApiKey
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    val hasUserStoredKey: StateFlow<Boolean> = prefs.hasUserStoredKey
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val geminiModelId: StateFlow<String> = prefs.geminiModelId
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            com.example.data.ai.SupportedGeminiImageModels.first().id
+        )
 
     private val _storageStats = MutableStateFlow(StorageStats())
     val storageStats: StateFlow<StorageStats> = _storageStats.asStateFlow()
@@ -106,6 +119,27 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setDefaultPublisher(publisher: String) {
         viewModelScope.launch { prefs.setDefaultPublisher(publisher) }
+    }
+
+    fun setGeminiApiKey(key: String) {
+        viewModelScope.launch {
+            prefs.setGeminiApiKey(key)
+            emitToast("Gemini API key saved securely on device.")
+        }
+    }
+
+    fun clearGeminiApiKey() {
+        viewModelScope.launch {
+            prefs.clearGeminiApiKey()
+            emitToast("Stored Gemini API key removed.")
+        }
+    }
+
+    fun setGeminiModelId(modelId: String) {
+        viewModelScope.launch {
+            prefs.setGeminiModelId(modelId)
+            emitToast("Gemini model set to $modelId")
+        }
     }
 
     fun importSticker(uri: Uri, name: String, category: String, emoji: String = "😊") {

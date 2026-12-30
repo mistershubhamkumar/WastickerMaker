@@ -60,11 +60,13 @@ class StickerRepository(
         emoji: String = "😊",
         isAiGenerated: Boolean = false,
         savePngCopy: Boolean = true,
-        targetPackId: String? = null
+        targetPackId: String? = null,
+        explicitHash: String? = null
     ): StickerEntity = withContext(Dispatchers.IO) {
         val id = "stk_${UUID.randomUUID().toString().take(10)}"
         val webpFile = File(stickersDir, "$id.webp")
         val webpBytes = StickerBitmapEngine.encodeWebpUnderLimit(bitmap)
+        val hash = explicitHash?.takeIf { it.isNotBlank() } ?: sha256Hex(webpBytes)
         FileOutputStream(webpFile).use { it.write(webpBytes) }
 
         val pngPath: String? = if (savePngCopy) {
@@ -86,7 +88,8 @@ class StickerRepository(
             width = StickerBitmapEngine.STICKER_SIZE,
             height = StickerBitmapEngine.STICKER_SIZE,
             isAiGenerated = isAiGenerated,
-            createdAt = System.currentTimeMillis()
+            createdAt = System.currentTimeMillis(),
+            contentHash = hash
         )
         dao.insertSticker(entity)
 
@@ -94,6 +97,17 @@ class StickerRepository(
             addStickerToPack(targetPackId, entity.id)
         }
         entity
+    }
+
+    suspend fun findDuplicateInPack(packId: String, contentHash: String): StickerEntity? =
+        withContext(Dispatchers.IO) {
+            if (contentHash.isBlank()) return@withContext null
+            dao.getOrderedStickersForPack(packId).firstOrNull { it.contentHash == contentHash }
+        }
+
+    fun sha256Hex(bytes: ByteArray): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     suspend fun importStickerFromUri(
@@ -140,7 +154,7 @@ class StickerRepository(
         val pack = StickerPackEntity(
             id = id,
             name = name.trim().ifEmpty { "My Sticker Pack" },
-            publisher = publisher.trim().ifEmpty { "Sticker Studio AI" },
+            publisher = publisher.trim().ifEmpty { "WastickMaker" },
             category = category,
             trayIconPath = null,
             imageDataVersion = 1,
@@ -346,6 +360,7 @@ class StickerRepository(
                             put("height", s.height)
                             put("isAiGenerated", s.isAiGenerated)
                             put("createdAt", s.createdAt)
+                            put("contentHash", s.contentHash)
                         })
                     }
                 })
@@ -474,7 +489,8 @@ class StickerRepository(
                         width = obj.optInt("width", 512),
                         height = obj.optInt("height", 512),
                         isAiGenerated = obj.optBoolean("isAiGenerated", false),
-                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                        createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                        contentHash = obj.optString("contentHash", "")
                     )
                 )
             }
@@ -489,7 +505,7 @@ class StickerRepository(
                     StickerPackEntity(
                         id = obj.getString("id"),
                         name = obj.optString("name", "Sticker Pack"),
-                        publisher = obj.optString("publisher", "Sticker Studio AI"),
+                        publisher = obj.optString("publisher", "WastickMaker"),
                         category = obj.optString("category", "Personal"),
                         trayIconPath = trayFile?.absolutePath,
                         imageDataVersion = obj.optInt("imageDataVersion", 1),

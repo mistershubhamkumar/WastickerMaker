@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Sticker Studio AI"
+rootProject.name = "WastickMaker"
 
 include(":app")

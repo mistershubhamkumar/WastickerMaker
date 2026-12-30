@@ -22,20 +22,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SettingsBrightness
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,19 +61,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
+import com.example.data.ai.SupportedGeminiImageModels
 import com.example.data.model.AppLanguage
 import com.example.data.model.ThemeMode
 import com.example.editor.StickerBitmapEngine
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LocalAppStrings
 import com.example.ui.components.StatusBadge
+import com.example.ui.theme.StudioAmber
 import com.example.ui.theme.StudioCyan
 import com.example.ui.theme.StudioEmerald
+import com.example.ui.theme.StudioError
 import com.example.ui.theme.StudioMagenta
 import com.example.ui.theme.StudioViolet
+import com.example.ui.viewmodel.AiGeneratorViewModel
 import com.example.ui.viewmodel.StudioViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -74,6 +88,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     studioViewModel: StudioViewModel,
+    aiViewModel: AiGeneratorViewModel,
     onOpenPrivacyPolicy: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier
@@ -83,10 +98,19 @@ fun SettingsScreen(
     val language by studioViewModel.language.collectAsStateWithLifecycle()
     val defaultPublisher by studioViewModel.defaultPublisher.collectAsStateWithLifecycle()
     val stats by studioViewModel.storageStats.collectAsStateWithLifecycle()
+    val activeApiKey by studioViewModel.geminiApiKey.collectAsStateWithLifecycle()
+    val hasUserStoredKey by studioViewModel.hasUserStoredKey.collectAsStateWithLifecycle()
+    val activeModelId by studioViewModel.geminiModelId.collectAsStateWithLifecycle()
+    val isTestingConnection by aiViewModel.isTestingConnection.collectAsStateWithLifecycle()
+    val connectionTestStatus by aiViewModel.connectionTestStatus.collectAsStateWithLifecycle()
 
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showPublisherDialog by remember { mutableStateOf(false) }
     var publisherDraft by remember(defaultPublisher) { mutableStateOf(defaultPublisher) }
+
+    var apiKeyDraft by remember { mutableStateOf("") }
+    var showKeyText by remember { mutableStateOf(false) }
+    var customModelDraft by remember(activeModelId) { mutableStateOf(activeModelId) }
 
     LaunchedEffect(Unit) {
         studioViewModel.refreshStorageStats()
@@ -115,7 +139,7 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
             )
             Text(
-                "Customize appearance, language, local storage, and app info",
+                "Appearance, Gemini API key, language, local storage, and WastickMaker info",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -211,6 +235,211 @@ fun SettingsScreen(
             }
         }
 
+        // Gemini API Configuration (Direct REST API — No Firebase)
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                val isConfigured = activeApiKey.isNotBlank()
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Key, contentDescription = null, tint = StudioViolet)
+                            Text("Gemini API Configuration", style = MaterialTheme.typography.titleMedium)
+                        }
+                        StatusBadge(
+                            text = if (isConfigured) "ACTIVE" else "NOT SET",
+                            color = if (isConfigured) StudioEmerald else StudioAmber
+                        )
+                    }
+                    Text(
+                        if (hasUserStoredKey) {
+                            "Using your personal API key saved locally in app-private storage. Requests go directly to Google Gemini API."
+                        } else if (isConfigured) {
+                            "Using a build-time GEMINI_API_KEY fallback. You can override it with your own key below."
+                        } else {
+                            "Enter your own Google Gemini API key to unlock AI Studio. Offline editing and Image to Sticker Packs work without any API key."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = apiKeyDraft,
+                        onValueChange = { apiKeyDraft = it },
+                        label = { Text(if (isConfigured) "Replace Gemini API Key" else "Gemini API Key") },
+                        placeholder = { Text("Paste AIza... key") },
+                        singleLine = true,
+                        visualTransformation = if (showKeyText) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showKeyText = !showKeyText }) {
+                                Icon(
+                                    imageVector = if (showKeyText) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (showKeyText) "Hide API key" else "Show API key"
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_gemini_key_input")
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                if (apiKeyDraft.isNotBlank()) {
+                                    studioViewModel.setGeminiApiKey(apiKeyDraft.trim())
+                                    apiKeyDraft = ""
+                                    aiViewModel.clearConnectionStatus()
+                                } else {
+                                    studioViewModel.emitToast("Paste a valid Gemini API key first.", isError = true)
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_save_key_btn")
+                        ) {
+                            Text("Save Key")
+                        }
+                        if (hasUserStoredKey) {
+                            OutlinedButton(
+                                onClick = {
+                                    studioViewModel.clearGeminiApiKey()
+                                    aiViewModel.clearConnectionStatus()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("settings_clear_key_btn")
+                            ) {
+                                Text("Clear")
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Text("Image Generation Model", style = MaterialTheme.typography.labelLarge)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(SupportedGeminiImageModels) { model ->
+                            val selected = activeModelId == model.id
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = if (selected) BorderStroke(1.dp, StudioCyan) else null,
+                                modifier = Modifier
+                                    .clickable {
+                                        studioViewModel.setGeminiModelId(model.id)
+                                        customModelDraft = model.id
+                                    }
+                                    .testTag("settings_model_${model.id}")
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text(model.label, style = MaterialTheme.typography.labelMedium)
+                                    Text(
+                                        model.id,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = customModelDraft,
+                            onValueChange = { customModelDraft = it },
+                            label = { Text("Custom Model ID") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val trimmed = customModelDraft.trim()
+                                if (trimmed.isNotEmpty()) studioViewModel.setGeminiModelId(trimmed)
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.height(52.dp)
+                        ) {
+                            Text("Apply")
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val keyToTest = apiKeyDraft.trim().ifEmpty { activeApiKey }
+                            aiViewModel.testConnection(keyToTest)
+                        },
+                        enabled = !isTestingConnection,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_test_gemini_btn")
+                    ) {
+                        if (isTestingConnection) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Testing Connection...")
+                        } else {
+                            Icon(Icons.Rounded.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Test Gemini Connection")
+                        }
+                    }
+
+                    connectionTestStatus?.let { (ok, message) ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = (if (ok) StudioEmerald else StudioError).copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, (if (ok) StudioEmerald else StudioError).copy(alpha = 0.55f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = if (ok) StudioEmerald else StudioError,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        "Security note: Keys entered here stay locally on your device. Do not hardcode production API keys inside APKs, as packaged assets can be decompiled.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
         // Default Pack Publisher
         item {
             GlassCard(
@@ -297,7 +526,7 @@ fun SettingsScreen(
                         Button(
                             onClick = {
                                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                                backupLauncher.launch("StickerStudioBackup_$stamp.zip")
+                                backupLauncher.launch("WastickMakerBackup_$stamp.zip")
                             },
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
@@ -343,7 +572,7 @@ fun SettingsScreen(
                     SettingsNavRow(
                         icon = Icons.Rounded.PrivacyTip,
                         title = strings.privacyPolicy,
-                        subtitle = "Local-first data, Photo Picker & AI disclosures",
+                        subtitle = "Local-first data, Photo Picker & direct Gemini API",
                         onClick = onOpenPrivacyPolicy,
                         modifier = Modifier.testTag("settings_privacy_row")
                     )
@@ -351,7 +580,7 @@ fun SettingsScreen(
                     SettingsNavRow(
                         icon = Icons.Rounded.Info,
                         title = strings.aboutApp,
-                        subtitle = "Sticker Studio AI • Version ${BuildConfig.VERSION_NAME}",
+                        subtitle = "WastickMaker • Version ${BuildConfig.VERSION_NAME}",
                         onClick = onOpenAbout,
                         modifier = Modifier.testTag("settings_about_row")
                     )
@@ -369,7 +598,7 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "You are running Sticker Studio AI v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}).",
+                        "You are running WastickMaker v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}).",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(

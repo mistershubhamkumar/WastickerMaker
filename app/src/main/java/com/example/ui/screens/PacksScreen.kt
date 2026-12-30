@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.db.StickerPackEntity
+import com.example.data.model.PackSortOrder
 import com.example.data.model.StickerCategory
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LocalAppStrings
@@ -55,6 +57,7 @@ import com.example.ui.components.WhatsAppActionButton
 import com.example.ui.theme.StudioAmber
 import com.example.ui.theme.StudioCyan
 import com.example.ui.theme.StudioEmerald
+import com.example.ui.theme.StudioViolet
 import com.example.ui.viewmodel.StudioViewModel
 import com.example.whatsapp.WhatsAppHelper
 
@@ -77,6 +80,7 @@ fun PacksScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(PackFilter.ALL) }
+    var sortOrder by remember { mutableStateOf(PackSortOrder.RECENT) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingPack by remember { mutableStateOf<StickerPackEntity?>(null) }
 
@@ -86,8 +90,8 @@ fun PacksScreen(
 
     val waStatus = remember(context) { WhatsAppHelper.checkAvailability(context) }
 
-    val filtered = remember(packs, searchQuery, filter) {
-        packs.filter { pw ->
+    val filtered = remember(packs, searchQuery, filter, sortOrder) {
+        val base = packs.filter { pw ->
             val validation = WhatsAppHelper.validatePack(pw)
             val matchesFilter = when (filter) {
                 PackFilter.ALL -> true
@@ -101,13 +105,18 @@ fun PacksScreen(
                 pw.pack.category.lowercase().contains(q)
             matchesFilter && matchesQuery
         }
+        when (sortOrder) {
+            PackSortOrder.RECENT -> base.sortedByDescending { it.pack.updatedAt }
+            PackSortOrder.NAME_ASC -> base.sortedBy { it.pack.name.lowercase() }
+            PackSortOrder.COUNT_DESC -> base.sortedByDescending { it.stickers.size }
+        }
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -154,19 +163,69 @@ fun PacksScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             PackFilter.entries.forEach { f ->
                 val active = filter == f
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                     border = if (active) BorderStroke(1.dp, StudioCyan) else null,
-                    modifier = Modifier.clickable { filter = f }
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clickable { filter = f }
+                        .testTag("pack_filter_${f.name.lowercase()}")
                 ) {
                     Text(
                         f.label,
                         style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
+
+        // Sorting chips
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(end = 2.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Sort,
+                        contentDescription = "Sort packs",
+                        tint = StudioViolet,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        "Sort:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            items(PackSortOrder.entries) { order ->
+                val active = sortOrder == order
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (active) StudioViolet.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    border = if (active) BorderStroke(1.dp, StudioViolet) else null,
+                    modifier = Modifier
+                        .clickable { sortOrder = order }
+                        .testTag("pack_sort_${order.name.lowercase()}")
+                ) {
+                    Text(
+                        order.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
             }

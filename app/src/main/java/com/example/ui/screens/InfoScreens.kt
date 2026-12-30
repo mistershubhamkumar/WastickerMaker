@@ -69,19 +69,19 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
                 item {
                     PolicySection(
                         title = "1. Local-First Privacy",
-                        body = "Sticker Studio AI stores all of your created stickers, imported photos, custom sticker packs, and preferences locally on your device inside Room SQLite storage and app-private internal files. No account, login, or cloud database is required."
+                        body = "WastickMaker stores all of your created stickers, batch-converted images, custom sticker packs, and preferences locally on your device inside Room SQLite storage and app-private internal files. No account, login, or cloud database is required."
                     )
                 }
                 item {
                     PolicySection(
                         title = "2. Zero-Permission Photo Selection",
-                        body = "We use the official Android Photo Picker and Storage Access Framework (SAF). Sticker Studio AI never requests broad storage permissions to browse your personal photo library or files."
+                        body = "We use the official Android Photo Picker and Storage Access Framework (SAF). WastickMaker never requests broad storage permissions to browse your personal photo library or files."
                     )
                 }
                 item {
                     PolicySection(
-                        title = "3. Optional AI Sticker Generation",
-                        body = "When you tap Generate in the AI Sticker Generator, your prompt text and any reference photo you explicitly attach are securely transmitted to Google's Gemini image generation model via Firebase AI Logic with App Check protection. Images are used solely to generate your requested sticker artwork."
+                        title = "3. Direct Gemini AI API (Optional)",
+                        body = "Offline features including the Sticker Editor and Image to Sticker Packs make zero network requests. Only when you tap Generate in AI Studio are your prompt and optional reference photo sent directly to Google's Gemini API (generativelanguage.googleapis.com) using the API key you configure in Settings."
                     )
                 }
                 item {
@@ -93,7 +93,7 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
                 item {
                     PolicySection(
                         title = "5. Backup & Data Control",
-                        body = "You have full control over your data. You can export your entire library as a portable ZIP backup, restore it at any time, delete individual stickers or packs, and remove temporary cache/orphan files directly from Settings."
+                        body = "You have full control over your data. You can export your entire library as a portable ZIP backup, restore it at any time, delete individual stickers or packs, and remove your stored Gemini API key or temporary cache directly from Settings."
                     )
                 }
             }
@@ -134,7 +134,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                 }
                 Text(
-                    "About App",
+                    "About WastickMaker",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -151,7 +151,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
                         ) {
                             AsyncImage(
                                 model = R.drawable.ic_sticker_studio_fg,
-                                contentDescription = "Sticker Studio AI Logo",
+                                contentDescription = "WastickMaker Logo",
                                 placeholder = previewPainter,
                                 error = previewPainter,
                                 contentScale = ContentScale.Crop,
@@ -161,7 +161,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(12.dp))
                             Text(
-                                "Sticker Studio AI",
+                                "WastickMaker",
                                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
                             )
                             Spacer(Modifier.height(4.dp))
@@ -171,7 +171,7 @@ fun AboutAppScreen(onBack: () -> Unit) {
                             }
                             Spacer(Modifier.height(12.dp))
                             Text(
-                                "A modern, liquid-glass WhatsApp sticker studio built natively with Kotlin, Jetpack Compose, Material 3, Room, and Firebase AI Logic.",
+                                "A modern WhatsApp sticker studio built natively with Kotlin, Jetpack Compose, Material 3, Room, and direct Google Gemini REST integration.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -182,11 +182,12 @@ fun AboutAppScreen(onBack: () -> Unit) {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Core Capabilities", style = MaterialTheme.typography.titleMedium)
+                            AboutBullet("Image to Sticker Packs: offline bulk converter with Auto/Manual/Fit crop, optional background cutout, white sticker border, duplicate detection, and 512×512 WebP compression.")
                             AboutBullet("Multi-layer Sticker Editor with smart cutout, crop shapes, white die-cut border, custom Google fonts, gradients, outlines, shadows, emojis & freehand drawing.")
-                            AboutBullet("AI Sticker Generator with 8 creative styles and reference-photo identity preservation powered by Gemini image generation.")
-                            AboutBullet("Unlimited local Sticker Packs with drag/order sorting, custom 96×96 tray icons, validation checks & ZIP export.")
+                            AboutBullet("AI Studio powered directly by Google's Gemini API using your own locally stored API key — zero Firebase dependency.")
+                            AboutBullet("Unlimited local Sticker Packs with sorting, search, custom 96×96 tray icons, validation checks & ZIP export.")
                             AboutBullet("Genuine official WhatsApp Android Sticker API ContentProvider & ENABLE_STICKER_PACK integration.")
-                            AboutBullet("Offline-first Room database, DataStore preferences, and full portable ZIP backup & restore.")
+                            AboutBullet("Offline-first Room database (v2 with non-destructive migration), DataStore preferences, and full portable ZIP backup & restore.")
                         }
                     }
                 }

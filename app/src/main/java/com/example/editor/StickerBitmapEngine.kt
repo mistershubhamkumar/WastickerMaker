@@ -661,6 +661,102 @@ object StickerBitmapEngine {
         )
     }
 
+    /**
+     * Converts a single gallery image into a crisp 512x512 transparent sticker
+     * according to the chosen bulk Image to Sticker Packs options.
+     * 100% offline — never calls any AI API.
+     */
+    fun renderBatchSticker(
+        source: Bitmap,
+        cropMode: com.example.data.model.BulkCropMode,
+        cropConfig: com.example.data.model.BatchCropConfig,
+        removeBg: Boolean,
+        bgTolerance: Float,
+        addWhiteBorder: Boolean,
+        borderWidthPx: Float,
+        outputSize: Int = STICKER_SIZE
+    ): Bitmap {
+        val working = ensureArgb8888(scaleToMax(source, 768))
+        val cut = if (removeBg) {
+            removeBackground(working, bgTolerance)
+        } else {
+            working
+        }
+
+        val subjectLayer = Bitmap.createBitmap(outputSize, outputSize, Bitmap.Config.ARGB_8888)
+        val subjectCanvas = Canvas(subjectLayer)
+        val marginFactor = if (addWhiteBorder && borderWidthPx > 0.5f) {
+            (1f - (borderWidthPx / outputSize.toFloat()) * 2.4f).coerceIn(0.76f, 0.94f)
+        } else {
+            0.96f
+        }
+
+        when (cropMode) {
+            com.example.data.model.BulkCropMode.AUTO_SQUARE -> {
+                val side = min(cut.width, cut.height)
+                val sx = (cut.width - side) / 2
+                val sy = (cut.height - side) / 2
+                val square = Bitmap.createBitmap(cut, sx, sy, side, side)
+                val targetSide = outputSize * marginFactor
+                val offset = (outputSize - targetSide) / 2f
+                val dest = RectF(offset, offset, offset + targetSide, offset + targetSide)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                subjectCanvas.drawBitmap(square, null, dest, paint)
+                if (square !== cut) square.recycle()
+            }
+            com.example.data.model.BulkCropMode.MANUAL_CROP -> {
+                val coverScale = max(
+                    (outputSize * marginFactor) / cut.width.toFloat(),
+                    (outputSize * marginFactor) / cut.height.toFloat()
+                ) * cropConfig.zoom.coerceIn(0.5f, 3.0f)
+                val matrix = Matrix().apply {
+                    postTranslate(-cut.width / 2f, -cut.height / 2f)
+                    postScale(coverScale, coverScale)
+                    postRotate(cropConfig.rotationDeg)
+                    postTranslate(
+                        outputSize / 2f + cropConfig.panX * outputSize * 0.5f,
+                        outputSize / 2f + cropConfig.panY * outputSize * 0.5f
+                    )
+                }
+                val targetSide = outputSize * marginFactor
+                val offset = (outputSize - targetSide) / 2f
+                subjectCanvas.save()
+                subjectCanvas.clipRect(offset, offset, offset + targetSide, offset + targetSide)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                subjectCanvas.drawBitmap(cut, matrix, paint)
+                subjectCanvas.restore()
+            }
+            com.example.data.model.BulkCropMode.FIT_TRANSPARENT -> {
+                val fitScale = min(
+                    (outputSize * marginFactor) / cut.width.toFloat(),
+                    (outputSize * marginFactor) / cut.height.toFloat()
+                )
+                val matrix = Matrix().apply {
+                    postTranslate(-cut.width / 2f, -cut.height / 2f)
+                    postScale(fitScale, fitScale)
+                    postRotate(cropConfig.rotationDeg)
+                    postTranslate(outputSize / 2f, outputSize / 2f)
+                }
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                subjectCanvas.drawBitmap(cut, matrix, paint)
+            }
+        }
+
+        val result = Bitmap.createBitmap(outputSize, outputSize, Bitmap.Config.ARGB_8888)
+        val outCanvas = Canvas(result)
+        val scaledBorder = borderWidthPx * (outputSize / STICKER_SIZE.toFloat())
+        if (addWhiteBorder && scaledBorder > 0.5f) {
+            val outline = extractWhiteOutline(subjectLayer, scaledBorder)
+            outCanvas.drawBitmap(outline, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
+            outline.recycle()
+        }
+        outCanvas.drawBitmap(subjectLayer, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
+        subjectLayer.recycle()
+        if (cut !== working && cut !== source) cut.recycle()
+        if (working !== source) working.recycle()
+        return result
+    }
+
     fun formatBytes(bytes: Long): String {
         return when {
             bytes >= 1024 * 1024 -> String.format("%.2f MB", bytes / (1024.0 * 1024.0))

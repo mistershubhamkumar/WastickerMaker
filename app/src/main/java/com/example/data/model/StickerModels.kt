@@ -82,12 +82,56 @@ enum class AiStickerStyle(
         "sweet romantic sticker illustration with tiny floating hearts and warm soft glow, charming expressive pose, clean white die-cut sticker border",
         StickerCategory.ROMANTIC
     ),
+    ATTITUDE(
+        "Attitude", "😎",
+        "bold swag attitude sticker illustration with stylish sunglasses, confident pose, crisp modern lighting, clean white die-cut sticker border",
+        StickerCategory.ATTITUDE
+    ),
     FUNNY_EXPR(
-        "Funny Face", "😜",
+        "Funny", "😜",
         "playful exaggerated funny facial expression sticker, goofy energetic charm, bright colors, clean white die-cut sticker border",
         StickerCategory.FUNNY
     )
 }
+
+enum class BulkCropMode(val label: String, val subtitle: String) {
+    AUTO_SQUARE("Auto Square (1:1)", "Center-crop cleanly to 512×512"),
+    MANUAL_CROP("Manual Crop", "Adjust position & zoom per image"),
+    FIT_TRANSPARENT("Fit Transparent", "Keep full image with transparent padding")
+}
+
+enum class PackSortOrder(val label: String) {
+    RECENT("Recent"),
+    NAME_ASC("Name A–Z"),
+    COUNT_DESC("Most Stickers")
+}
+
+enum class BatchItemStatus {
+    QUEUED,
+    PROCESSING,
+    SUCCESS,
+    DUPLICATE_SKIPPED,
+    FAILED
+}
+
+data class BatchCropConfig(
+    val zoom: Float = 1f,
+    val panX: Float = 0f,
+    val panY: Float = 0f,
+    val rotationDeg: Float = 0f
+)
+
+data class BatchImageItem(
+    val id: String,
+    val uriString: String,
+    val displayName: String,
+    val selected: Boolean = true,
+    val cropConfig: BatchCropConfig = BatchCropConfig(),
+    val status: BatchItemStatus = BatchItemStatus.QUEUED,
+    val errorMessage: String? = null,
+    val convertedStickerId: String? = null,
+    val convertedFileSizeBytes: Long = 0L
+)
 
 enum class CropShape(val label: String) {
     ORIGINAL("Free"),

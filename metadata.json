@@ -1,6 +1,6 @@
 {
-  "name": "Sticker Studio AI",
-  "description": "AI-powered WhatsApp sticker maker with photo editor, local pack manager, and direct WhatsApp sticker integration.",
+  "name": "WastickMaker",
+  "description": "Advanced WhatsApp sticker maker with bulk Image to Sticker Packs, multi-layer photo editor, direct Gemini AI Studio, and official WhatsApp integration.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

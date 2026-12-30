@@ -5,7 +5,6 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import androidx.room.Relation
 
 @Entity(tableName = "stickers")
 data class StickerEntity(
@@ -19,14 +18,15 @@ data class StickerEntity(
     val width: Int = 512,
     val height: Int = 512,
     val isAiGenerated: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val contentHash: String = "" // SHA-256 fingerprint for duplicate detection in bulk imports
 )
 
 @Entity(tableName = "sticker_packs")
 data class StickerPackEntity(
     @PrimaryKey val id: String,
     val name: String,
-    val publisher: String = "Sticker Studio AI",
+    val publisher: String = "WastickMaker",
     val category: String = "Personal",
     val trayIconPath: String? = null, // 96x96 PNG/WebP <=50KB
     val imageDataVersion: Int = 1,

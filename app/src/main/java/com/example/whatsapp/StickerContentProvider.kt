@@ -121,7 +121,7 @@ class StickerContentProvider : ContentProvider() {
             cursor.newRow()
                 .add(pack.id)
                 .add(pack.name)
-                .add(pack.publisher.ifBlank { "Sticker Studio AI" })
+                .add(pack.publisher.ifBlank { "WastickMaker" })
                 .add(trayFileName)
                 .add("")
                 .add("")
